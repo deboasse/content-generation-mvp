@@ -8,8 +8,8 @@ const gsc = require('./src/services/gsc');
 const { groupKeywords } = require('./src/orchestrators/clusterKeywords');
 
 function extractLocation(keywords) {
-  const { opportunityFilters } = require('./src/config/opportunity-filters');
-  const allowedLocations = opportunityFilters.opportunityFilters.allowedLocations;
+  const opportunityFiltersConfig = require('./src/config/opportunity-filters');
+  const allowedLocations = opportunityFiltersConfig.opportunityFilters?.allowedLocations || [];
   
   // Find the first location mentioned in keywords
   for (const keyword of keywords) {
@@ -29,6 +29,10 @@ function extractLocation(keywords) {
 
 async function run() {
   console.log('Starting content generation pipeline...');
+  
+  if (config.testMode) {
+    console.log('🧪 TEST MODE: Will generate maximum 3 articles');
+  }
   
   const startTime = Date.now();
   const stats = {
@@ -114,9 +118,16 @@ async function run() {
   
   stats.clustersGenerated = clusters.length;
   
-  if (clusters.length > costControls.maxClustersPerRun) {
-    console.warn(`⚠️  ${clusters.length} clusters detected. Limiting to ${costControls.maxClustersPerRun} to control AI costs.`);
-    clusters.splice(costControls.maxClustersPerRun);
+  // Apply test mode or cost control limits
+  let maxClusters = costControls.maxClustersPerRun;
+  if (config.testMode) {
+    maxClusters = 3;
+    console.log('🧪 Test mode: Limiting to 3 clusters');
+  }
+  
+  if (clusters.length > maxClusters) {
+    console.warn(`⚠️  ${clusters.length} clusters detected. Limiting to ${maxClusters} ${config.testMode ? '(test mode)' : 'to control AI costs'}.`);
+    clusters.splice(maxClusters);
   }
   
   for (const [index, cluster] of clusters.entries()) {

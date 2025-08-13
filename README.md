@@ -71,6 +71,7 @@ data/
    WP_USERNAME=your_wp_username
    WP_APP_PASSWORD=your_wp_app_password
    USE_GSC_DATA=false
+   TEST_MODE=false
    ```
 
 ## WordPress Setup
@@ -174,6 +175,25 @@ Run the content generation pipeline:
 ```bash
 npm start
 ```
+
+### Test Mode
+
+For testing or budget control, enable test mode to generate only 3 articles:
+
+1. **Set in `.env`:**
+   ```
+   TEST_MODE=true
+   ```
+
+2. **Run normally:**
+   ```bash
+   npm start
+   ```
+
+This is perfect for:
+- Testing your configuration
+- Validating content quality  
+- Controlling AI costs during development
 
 ### What Happens
 

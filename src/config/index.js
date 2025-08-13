@@ -16,6 +16,7 @@ const config = {
     dataPath: './data',
     useGSCData: process.env.USE_GSC_DATA === 'true' || false
   },
+  testMode: process.env.TEST_MODE === 'true' || false,
   seedKeywords: [
     "retaining walls Norwell",
     "paver patios Scituate",

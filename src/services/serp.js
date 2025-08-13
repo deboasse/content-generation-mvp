@@ -1,6 +1,6 @@
 const axios = require('axios');
 const config = require('../config');
-const { opportunityFilters } = require('../config/opportunity-filters');
+const opportunityFiltersConfig = require('../config/opportunity-filters');
 
 function isGeographicallyRelevant(query, filters) {
   const queryLower = query.toLowerCase();
@@ -55,7 +55,7 @@ async function getSerpData(query) {
     });
 
     const data = response.data;
-    const filters = opportunityFilters.opportunityFilters;
+    const filters = opportunityFiltersConfig.opportunityFilters || {};
     
     // Filter People Also Ask questions
     const filteredPAA = (data.related_questions || []).filter(paa => {
@@ -69,7 +69,7 @@ async function getSerpData(query) {
       return isGeographicallyRelevant(related.query, filters);
     });
     
-    if (opportunityFilters.debugMode) {
+    if (opportunityFiltersConfig.debugMode) {
       console.log(`SERP: ${filteredPAA.length}/${(data.related_questions || []).length} PAA passed geo filter`);
       console.log(`SERP: ${filteredRelated.length}/${(data.related_searches || []).length} related searches passed geo filter`);
     }
