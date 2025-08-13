@@ -9,10 +9,12 @@ This tool takes seed keywords, expands them using search data, clusters related 
 ## Features
 
 - **Data-Driven Keywords**: Uses Google Search Console data to find "low-hanging fruit" opportunities
+- **Geographical Filtering**: Automatically filters out irrelevant locations (Plymouth, MN vs Plymouth, MA)
 - **Keyword Expansion**: Uses SerpAPI to gather related keywords and "People Also Ask" questions  
 - **Smart Clustering**: Groups related keywords into meaningful topics using similarity algorithms
 - **AI Content Generation**: Creates structured content briefs and full articles using Claude AI
 - **WordPress Integration**: Automatically publishes drafts to your WordPress site via REST API
+- **Cost Protection**: Multiple safeguards prevent unexpected AI credit usage
 - **Configurable Filtering**: Customize opportunity detection with business logic filters
 - **Command-Line Interface**: Simple execution with `npm start`
 
@@ -104,6 +106,8 @@ Your WordPress user must have the `edit_posts` capability to create draft posts 
 3. **Configure opportunity filters in `src/config/opportunity-filters.js`:**
    - Adjust thresholds for impressions, position, CTR
    - Add your brand terms to exclude list
+   - **Configure your service area** - Update `allowedLocations` with your towns
+   - **Block other states** - Add problematic locations to `blockedLocations`
    - Customize business logic with detailed comments
 
 ### Option 2: Use Hardcoded Seeds (Original Approach)
@@ -118,6 +122,46 @@ seedKeywords: [
   // Add your keywords here
 ]
 ```
+
+## Geographical Filtering Setup
+
+### Problem Solved
+When searching for "retaining walls Plymouth", you might get results for:
+- ❌ Plymouth, Minnesota  
+- ❌ Plymouth, Michigan
+- ✅ Plymouth, Massachusetts (your service area)
+
+### How It Works
+
+**Automatic Filtering at Multiple Levels:**
+
+1. **SerpAPI Results**: Biased to Massachusetts location + filtered keywords
+2. **GSC Data**: Geographic relevance check during opportunity filtering  
+3. **Smart Logic**: 
+   - ✅ Allows: "retaining walls Plymouth" (known service town)
+   - ✅ Allows: "retaining walls Newton MA" (unknown town + MA qualifier)
+   - ❌ Blocks: "retaining walls Plymouth MN" (blocked state)
+   - ❌ Blocks: "retaining walls Detroit" (unknown town, no MA qualifier)
+
+### Configuration
+
+**Edit `src/config/opportunity-filters.js`:**
+
+```javascript
+allowedLocations: [
+  // Add your service towns (without "MA")
+  'plymouth', 'duxbury', 'kingston', // etc.
+],
+
+blockedLocations: [
+  // Block other states/cities that show up in searches
+  'minnesota', 'mn', 'michigan', 'mi', // etc.
+],
+
+requireQualifiers: ['ma', 'massachusetts', 'mass']
+```
+
+**Debug Mode**: Set `debugMode: true` to see filtering decisions in console.
 
 ### AI Model Settings
 

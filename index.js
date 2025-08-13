@@ -1,10 +1,31 @@
 const config = require('./src/config');
 const costControls = require('./src/config/cost-controls');
+const contentTypes = require('./src/config/content-types');
 const serp = require('./src/services/serp');
 const claude = require('./src/services/claude');
 const wordpress = require('./src/services/wordpress');
 const gsc = require('./src/services/gsc');
 const { groupKeywords } = require('./src/orchestrators/clusterKeywords');
+
+function extractLocation(keywords) {
+  const { opportunityFilters } = require('./src/config/opportunity-filters');
+  const allowedLocations = opportunityFilters.opportunityFilters.allowedLocations;
+  
+  // Find the first location mentioned in keywords
+  for (const keyword of keywords) {
+    const keywordLower = keyword.toLowerCase();
+    for (const location of allowedLocations) {
+      if (keywordLower.includes(location.toLowerCase())) {
+        // Capitalize first letter of each word
+        return location.split(' ').map(word => 
+          word.charAt(0).toUpperCase() + word.slice(1)
+        ).join(' ');
+      }
+    }
+  }
+  
+  return null;
+}
 
 async function run() {
   console.log('Starting content generation pipeline...');
@@ -17,6 +38,9 @@ async function run() {
     apiCallsMade: 0,
     consecutiveFailures: 0
   };
+  
+  // Track used content types to ensure variety
+  const usedContentTypes = [];
   
   const allKeywords = [];
   let seedKeywords;
@@ -99,11 +123,42 @@ async function run() {
     console.log(`\nProcessing cluster ${index + 1}/${clusters.length}: ${cluster.label}`);
     
     try {
-      const briefPrompt = `You are an SEO expert. Create a content brief for a blog post about '${cluster.label}'. 
-      Include a catchy title, a 3-level H2/H3 outline, and a list of 5-7 related keywords to include. 
-      Return ONLY JSON format with keys: title, outline, keywords.`;
+      // Select unique content type for this cluster
+      const selectedContentType = contentTypes.selectContentType(cluster.keywords, usedContentTypes);
+      usedContentTypes.push(selectedContentType.type);
       
-      const briefResponse = await claude.getChatCompletion(briefPrompt, 'You create structured content briefs in JSON format.');
+      // Keep only last 5 content types to allow reuse after variety
+      if (usedContentTypes.length > 5) {
+        usedContentTypes.shift();
+      }
+      
+      console.log(`📝 Content type: ${selectedContentType.type} (${selectedContentType.tone})`);
+      
+      // Extract location from keywords for template
+      const location = extractLocation(cluster.keywords) || 'Massachusetts';
+      const topic = cluster.label.toLowerCase();
+      
+      // Generate enhanced brief with content type template
+      const briefPrompt = `You are an SEO expert creating a ${selectedContentType.type} about ${topic}. 
+
+CONTENT TYPE: ${selectedContentType.type}
+TONE: ${selectedContentType.tone}  
+TARGET LENGTH: ${selectedContentType.target_length} words
+LOCATION FOCUS: ${location}
+
+REQUIRED STRUCTURE:
+${selectedContentType.structure.map((section, i) => `${i + 1}. ${section}`).join('\n')}
+
+Create a content brief that includes:
+- title: A compelling title following this format: "${selectedContentType.title_format.replace('{topic}', topic).replace('{location}', location)}"
+- outline: Detailed H2/H3 structure based on the required structure above
+- keywords: 5-7 related keywords to naturally include
+- unique_angle: What makes this article different from generic ${topic} content
+- cta_focus: Primary call-to-action should be "${selectedContentType.cta}"
+
+Return ONLY JSON format with keys: title, outline, keywords, unique_angle, cta_focus, content_type.`;
+      
+      const briefResponse = await claude.getChatCompletion(briefPrompt, `You create unique, non-duplicate content briefs that avoid Google penalties. Each brief must have a genuinely different approach and structure.`);
       stats.apiCallsMade++;
       
       let brief;
@@ -129,10 +184,33 @@ async function run() {
         continue;
       }
       
-      console.log(`📝 Generating content for: "${brief.title}"`);
-      const draftPrompt = `You are a helpful content writer. Write a 1200-word blog post based on the following brief: ${JSON.stringify(brief)}`;
+      console.log(`📝 Generating ${brief.content_type} content: "${brief.title}"`);
+      console.log(`🎯 Unique angle: ${brief.unique_angle}`);
       
-      const draftContent = await claude.getChatCompletion(draftPrompt, 'You write engaging, SEO-optimized blog content.');
+      const draftPrompt = `You are a professional content writer specializing in ${brief.content_type} articles.
+
+CONTENT BRIEF:
+${JSON.stringify(brief, null, 2)}
+
+CRITICAL REQUIREMENTS:
+1. Write in the specified tone: ${selectedContentType.tone}
+2. Target length: ${selectedContentType.target_length} words
+3. Follow the exact outline structure provided
+4. Incorporate the unique angle: ${brief.unique_angle}
+5. Include natural mentions of the provided keywords
+6. End with a compelling call-to-action focused on ${brief.cta_focus}
+
+UNIQUENESS REQUIREMENTS:
+- Use varied sentence structures and lengths
+- Include specific examples and details
+- Avoid generic template language
+- Make each section substantive and valuable
+- Use active voice predominantly
+- Include transitional phrases for flow
+
+Write the complete article with proper headings (H2/H3) and natural keyword integration.`;
+      
+      const draftContent = await claude.getChatCompletion(draftPrompt, `You write unique, high-quality content that provides genuine value and avoids duplicate content penalties. Each article must be substantially different from others.`);
       stats.apiCallsMade++;
       
       // Validate content was generated
@@ -201,6 +279,7 @@ async function run() {
   console.log(`🎯 Clusters generated: ${stats.clustersGenerated}`);
   console.log(`📝 Content pieces created: ${stats.contentPiecesCreated}`);
   console.log(`🌐 API calls made: ${stats.apiCallsMade}`);
+  console.log(`🎨 Content types used: ${[...new Set(usedContentTypes)].join(', ')}`);
   
   // Cost warnings
   const warnings = [];
