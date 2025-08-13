@@ -1,2 +1,2 @@
 # content-generation-mvp
-This little node.js app does: - Automate research → clustering → WordPress drafts.
+An automated content generation pipeline that creates SEO-focused blog posts and publishes them as WordPress drafts.
