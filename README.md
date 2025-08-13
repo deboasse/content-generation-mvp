@@ -8,10 +8,12 @@ This tool takes seed keywords, expands them using search data, clusters related 
 
 ## Features
 
-- **Keyword Expansion**: Uses SerpAPI to gather related keywords and "People Also Ask" questions
+- **Data-Driven Keywords**: Uses Google Search Console data to find "low-hanging fruit" opportunities
+- **Keyword Expansion**: Uses SerpAPI to gather related keywords and "People Also Ask" questions  
 - **Smart Clustering**: Groups related keywords into meaningful topics using similarity algorithms
 - **AI Content Generation**: Creates structured content briefs and full articles using Claude AI
 - **WordPress Integration**: Automatically publishes drafts to your WordPress site via REST API
+- **Configurable Filtering**: Customize opportunity detection with business logic filters
 - **Command-Line Interface**: Simple execution with `npm start`
 
 ## Architecture
@@ -19,13 +21,17 @@ This tool takes seed keywords, expands them using search data, clusters related 
 ```
 src/
 ├── config/
-│   └── index.js              # Configuration and seed keywords
+│   ├── index.js              # Main configuration and seed keywords
+│   └── opportunity-filters.js # GSC filtering business logic
 ├── services/
 │   ├── serp.js              # SerpAPI integration
 │   ├── claude.js            # Claude AI service
-│   └── wordpress.js         # WordPress REST API client
+│   ├── wordpress.js         # WordPress REST API client
+│   └── gsc.js               # Google Search Console CSV parser
 └── orchestrators/
     └── clusterKeywords.js   # Keyword clustering logic
+data/
+└── README.md               # Instructions for GSC data exports
 ```
 
 ## Prerequisites
@@ -62,6 +68,7 @@ src/
    WP_BASE_URL=https://yoursite.com/wp-json
    WP_USERNAME=your_wp_username
    WP_APP_PASSWORD=your_wp_app_password
+   USE_GSC_DATA=false
    ```
 
 ## WordPress Setup
@@ -79,15 +86,33 @@ src/
 
 Your WordPress user must have the `edit_posts` capability to create draft posts via the REST API.
 
-## Configuration
+## Google Search Console Setup (Optional but Recommended)
 
-### Seed Keywords
+### Option 1: Use GSC Data (Data-Driven Approach)
+
+1. **Export your GSC data:**
+   - Go to Google Search Console → Performance
+   - Set date range to "Last 3 months"  
+   - Click on "Queries" tab
+   - Export as CSV and save as `data/gsc-queries.csv`
+
+2. **Enable GSC mode in your `.env`:**
+   ```
+   USE_GSC_DATA=true
+   ```
+
+3. **Configure opportunity filters in `src/config/opportunity-filters.js`:**
+   - Adjust thresholds for impressions, position, CTR
+   - Add your brand terms to exclude list
+   - Customize business logic with detailed comments
+
+### Option 2: Use Hardcoded Seeds (Original Approach)
 
 Edit the seed keywords in `src/config/index.js`:
 
 ```javascript
 seedKeywords: [
-  "retaining walls plymouth",
+  "retaining walls plymouth", 
   "paver patios duxbury",
   "landscape design south shore",
   // Add your keywords here

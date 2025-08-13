@@ -32,6 +32,11 @@ Thumbs.db
 dist/
 build/
 
+# GSC Data (contains sensitive analytics)
+data/*.csv
+data/*.json
+!data/README.md
+
 # Excluded project files
 project.md
 README_UI_ADDITIONS.md

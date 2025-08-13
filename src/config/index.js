@@ -12,12 +12,14 @@ const config = {
     username: process.env.WP_USERNAME,
     appPassword: process.env.WP_APP_PASSWORD
   },
+  gsc: {
+    dataPath: './data',
+    useGSCData: process.env.USE_GSC_DATA === 'true' || false
+  },
   seedKeywords: [
-    "retaining walls plymouth",
-    "paver patios duxbury",
-    "landscape design south shore",
-    "outdoor lighting installation",
-    "pool deck construction"
+    "retaining walls Norwell",
+    "paver patios Scituate",
+    "landscape design Hull, MA",
   ]
 };
 
