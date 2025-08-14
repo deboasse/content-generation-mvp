@@ -5,7 +5,9 @@ const serp = require('./src/services/serp');
 const claude = require('./src/services/claude');
 const wordpress = require('./src/services/wordpress');
 const gsc = require('./src/services/gsc');
+const imageService = require('./src/services/image');
 const { groupKeywords } = require('./src/orchestrators/clusterKeywords');
+const { marked } = require('marked');
 
 function extractLocation(keywords) {
   const opportunityFiltersConfig = require('./src/config/opportunity-filters');
@@ -166,8 +168,9 @@ Create a content brief that includes:
 - keywords: 5-7 related keywords to naturally include
 - unique_angle: What makes this article different from generic ${topic} content
 - cta_focus: Primary call-to-action should be "${selectedContentType.cta}"
+- image_keywords: 3 specific search terms for finding relevant professional images (e.g., "modern stone patio installation", "retaining wall construction process", "landscape design before after")
 
-Return ONLY JSON format with keys: title, outline, keywords, unique_angle, cta_focus, content_type.`;
+Return ONLY JSON format with keys: title, outline, keywords, unique_angle, cta_focus, content_type, image_keywords.`;
       
       const briefResponse = await claude.getChatCompletion(briefPrompt, `You create unique, non-duplicate content briefs that avoid Google penalties. Each brief must have a genuinely different approach and structure.`);
       stats.apiCallsMade++;
@@ -210,6 +213,27 @@ CRITICAL REQUIREMENTS:
 4. Incorporate the unique angle: ${brief.unique_angle}
 5. Include natural mentions of the provided keywords
 6. End with a compelling call-to-action focused on ${brief.cta_focus}
+7. **FORMAT YOUR RESPONSE IN MARKDOWN** - Use proper Markdown formatting throughout
+
+FORMATTING REQUIREMENTS:
+- Use ## for main headings (H2) and ### for subheadings (H3)
+- Use **bold text** for important terms and key points
+- Use bullet points (-) for lists and key takeaways
+- Use numbered lists (1., 2., 3.) for step-by-step processes
+- Use > blockquotes for important tips or warnings
+- Break up long paragraphs into shorter, scannable sections
+- Add line breaks between sections for better readability
+
+MARKDOWN FORMATTING EXAMPLE:
+## Main Section Heading
+This is a paragraph with **bold important terms** and natural keyword integration.
+
+### Subsection Heading
+- Key point one with **bold emphasis**
+- Key point two with specific details
+- Key point three with actionable advice
+
+> **Pro Tip:** Use blockquotes for important callouts that grab attention.
 
 UNIQUENESS REQUIREMENTS:
 - Use varied sentence structures and lengths
@@ -219,7 +243,7 @@ UNIQUENESS REQUIREMENTS:
 - Use active voice predominantly
 - Include transitional phrases for flow
 
-Write the complete article with proper headings (H2/H3) and natural keyword integration.`;
+Write the complete article in Markdown format with proper headings, formatting, and natural keyword integration.`;
       
       const draftContent = await claude.getChatCompletion(draftPrompt, `You write unique, high-quality content that provides genuine value and avoids duplicate content penalties. Each article must be substantially different from others.`);
       stats.apiCallsMade++;
@@ -238,11 +262,65 @@ Write the complete article with proper headings (H2/H3) and natural keyword inte
         continue;
       }
       
+      // Generate image suggestions if available
+      let contentWithImages = draftContent;
+      if (brief.image_keywords && brief.image_keywords.length > 0) {
+        try {
+          console.log('🖼️  Searching for relevant images...');
+          const imageSuggestions = await imageService.searchImages(brief.image_keywords, 3);
+          
+          if (imageSuggestions && imageSuggestions.length > 0) {
+            const imageSection = imageService.generateImageSuggestionsMarkdown(imageSuggestions);
+            contentWithImages = draftContent + imageSection;
+            console.log(`✅ Added ${imageSuggestions.length} image suggestions to content`);
+            stats.apiCallsMade++; // Count the Envato API call
+          } else {
+            console.log('⚠️  No image suggestions available');
+          }
+        } catch (imageError) {
+          console.error(`⚠️  Image search failed: ${imageError.message}`);
+          console.log('📝 Continuing without image suggestions');
+          // Don't fail the entire process for image issues
+        }
+      } else {
+        console.log('📝 No image keywords provided, skipping image suggestions');
+      }
+      
+      // Convert Markdown to HTML for WordPress
+      console.log('🎨 Converting Markdown to HTML...');
+      let htmlContent;
+      try {
+        // Configure marked for better formatting
+        marked.setOptions({
+          breaks: true, // Convert line breaks to <br>
+          gfm: true, // GitHub flavored markdown
+          headerIds: true, // Add IDs to headings for SEO
+          mangle: false // Don't mangle autolink email addresses
+        });
+        
+        htmlContent = marked(contentWithImages);
+        
+        // Add some basic styling classes for WordPress
+        htmlContent = htmlContent
+          .replace(/<h2/g, '<h2 class="wp-block-heading"')
+          .replace(/<h3/g, '<h3 class="wp-block-heading"')
+          .replace(/<blockquote/g, '<blockquote class="wp-block-quote"')
+          .replace(/<ul/g, '<ul class="wp-block-list"')
+          .replace(/<ol/g, '<ol class="wp-block-list"');
+          
+        console.log(`✅ Converted ${contentWithImages.length} chars of Markdown to ${htmlContent.length} chars of HTML`);
+        
+      } catch (markdownError) {
+        console.error(`⚠️  Markdown conversion failed: ${markdownError.message}`);
+        console.log('📝 Using raw content as fallback');
+        htmlContent = contentWithImages.replace(/\n/g, '<br>'); // Basic line break conversion
+      }
+      
       // Attempt WordPress creation with error recovery
       console.log('📤 Publishing to WordPress...');
       const wordpressUrl = await wordpress.createDraftPost({
         title: brief.title,
-        content: draftContent
+        content: htmlContent
       });
       
       if (wordpressUrl) {

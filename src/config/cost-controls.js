@@ -44,7 +44,7 @@ module.exports = {
   
   // Required fields in content brief
   // Missing fields = malformed response = wasted generation
-  requiredBriefFields: ['title', 'outline'],
+  requiredBriefFields: ['title', 'outline', 'image_keywords'],
   
   // === SAFETY LIMITS ===
   

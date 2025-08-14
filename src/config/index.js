@@ -16,6 +16,9 @@ const config = {
     dataPath: './data',
     useGSCData: process.env.USE_GSC_DATA === 'true' || false
   },
+  envato: {
+    token: process.env.ENVATO_TOKEN
+  },
   testMode: process.env.TEST_MODE === 'true' || false,
   seedKeywords: [
     "retaining walls Norwell",
